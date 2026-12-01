@@ -594,7 +594,7 @@ def validate_party_accounts(doc):
 		party_account_currency = frappe.get_cached_value("Account", account.account, "account_currency")
 		if frappe.db.get_default("Company"):
 			company_default_currency = frappe.get_cached_value(
-				"Company", frappe.db.get_default("Company"), "default_currency"
+				"Company", account.company, "default_currency"
 			)
 		else:
 			company_default_currency = frappe.get_cached_value("Company", account.company, "default_currency")
@@ -602,13 +602,13 @@ def validate_party_accounts(doc):
 		validate_party_gle_currency(doc.doctype, doc.name, account.company, party_account_currency)
 
 		if doc.get("default_currency") and party_account_currency and company_default_currency:
-			if (
-				doc.default_currency != party_account_currency
-				and doc.default_currency != company_default_currency
+			if not (
+				doc.default_currency == party_account_currency
+				or party_account_currency == company_default_currency
 			):
 				frappe.throw(
 					_(
-						"Billing currency must be equal to either default company's currency or party account currency"
+						"Billing currency must be equal to debtor's currency or company's currency equal to debtor's currency"
 					)
 				)
 
