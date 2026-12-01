@@ -1,4 +1,4 @@
-# Copyright (c) 2015, Frappe Technologies Pvt. Ltd. and Contributors
+# Copyright (c) 2015-2026, libracore, Frappe Technologies Pvt. Ltd. and Contributors
 # License: GNU General Public License v3. See license.txt
 
 
@@ -235,6 +235,10 @@ class PurchaseInvoice(BuyingController):
 	def invoice_is_blocked(self):
 		return self.on_hold and (not self.release_date or self.release_date > getdate(nowdate()))
 
+	def before_validate(self):
+		if self.is_paid:							# on is paid after duplicated invoice, this always runs into an error and due_date is hidden
+			self.due_date = self.posting_date
+	
 	def validate(self):
 		if not self.is_opening:
 			self.is_opening = "No"
