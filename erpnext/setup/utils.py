@@ -55,6 +55,27 @@ def before_tests():
 
 	frappe.db.commit()
 
+# Both answer in the same format with ECB reference rates. The second one is
+# only asked when the first one gives no rate.
+EXCHANGE_RATE_APIS = (
+	"https://api.frankfurter.app/{0}",
+	"https://allratestoday.com/api/compat/frankfurter/{0}"
+)
+
+def fetch_exchange_rate(from_currency, to_currency, transaction_date):
+	import requests
+	for i, api_url in enumerate(EXCHANGE_RATE_APIS):
+		try:
+			response = requests.get(api_url.format(transaction_date), params={
+				"base": from_currency,
+				"symbols": to_currency
+			}, timeout=10)
+			response.raise_for_status()
+			return response.json()["rates"][to_currency]
+		except (requests.exceptions.RequestException, ValueError, KeyError):
+			if i == len(EXCHANGE_RATE_APIS) - 1:
+				raise
+
 @frappe.whitelist()
 def get_exchange_rate(from_currency, to_currency, transaction_date=None, args=None):
 	if not (from_currency and to_currency):
@@ -97,15 +118,8 @@ def get_exchange_rate(from_currency, to_currency, transaction_date=None, args=No
 		value = cache.get(key)
 
 		if not value:
-			import requests
-			api_url = "https://api.frankfurter.app/{0}".format(transaction_date)
-			response = requests.get(api_url, params={
-				"base": from_currency,
-				"symbols": to_currency
-			})
+			value = fetch_exchange_rate(from_currency, to_currency, transaction_date)
 			# expire in 6 hours
-			response.raise_for_status()
-			value = response.json()["rates"][to_currency]
 			cache.setex(key, value, 6 * 60 * 60)
 		return flt(value)
 	except:
