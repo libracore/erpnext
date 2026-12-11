@@ -1,4 +1,4 @@
-# Copyright (c) 2015, Frappe Technologies Pvt. Ltd. and contributors
+# Copyright (c) 2015-2026, libracore, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
 
@@ -10,7 +10,7 @@ from frappe import ValidationError, _, qb, scrub, throw
 from frappe.model.meta import get_field_precision
 from frappe.query_builder import Tuple
 from frappe.query_builder.functions import Count
-from frappe.utils import cint, comma_or, flt, getdate, nowdate
+from frappe.utils import cint, comma_or, flt, getdate, nowdate, rounded
 from frappe.utils.data import comma_and, fmt_money, get_link_to_form
 from pypika import Case
 from pypika.functions import Coalesce, Sum
@@ -1098,14 +1098,14 @@ class PaymentEntry(AccountsController):
 				and self.total_allocated_amount < self.received_amount + (total_deductions / self.target_exchange_rate):
 					self.unallocated_amount = (self.base_paid_amount - (total_deductions +
 						self.base_total_allocated_amount)) / self.target_exchange_rate
-        """
+		"""
 		
 		self.unallocated_amount = 0
 		if not self.party:
 			return
 
 		deductions_to_consider = sum(
-            flt(d.amount) for d in self.get("deductions") #if not d.is_exchange_gain_loss
+			flt(d.amount) for d in self.get("deductions") #if not d.is_exchange_gain_loss
 		)
 		included_taxes = self.get_included_taxes()
 
@@ -1127,6 +1127,9 @@ class PaymentEntry(AccountsController):
 				- self.base_total_allocated_amount
 				- included_taxes
 			) / self.target_exchange_rate
+		
+		# apply correct rounding (otherwise, sub-currency-precision roundoffs remain)
+		self.unallocated_amount = rounded(self.unallocated_amount, self.precision('unallocated_amount'))
 		
 
 	def set_exchange_gain_loss(self):
