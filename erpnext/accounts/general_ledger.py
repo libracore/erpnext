@@ -625,6 +625,74 @@ def get_round_off_account_and_cost_center(company, voucher_type, voucher_no, use
 	return round_off_account, round_off_cost_center, round_off_for_opening
 
 
+def delete_gl_entries(gl_entries, adv_adj=False, update_outstanding="Yes", partial_cancel=False):
+	"""
+	LIBRACORE: Physically delete the original GL entries on cancellation.
+
+	Reintroduces the pre-v15 (v12/v14) `delete_gl_entries` behavior, used from
+	`make_reverse_gl_entries` whenever the immutable ledger is disabled. The
+	freezing date / accounting period validations are already done by the
+	caller; account, balance type, budget validations and the outstanding
+	amount updates are applied here (same semantics as the v12/v14 flow).
+	"""
+	from erpnext.accounts.doctype.gl_entry.gl_entry import (
+		update_outstanding_amt,
+		validate_balance_type,
+		validate_frozen_account,
+	)
+
+	for entry in gl_entries:
+		validate_frozen_account(entry["account"], adv_adj)
+		validate_balance_type(entry["account"], adv_adj)
+		if not adv_adj:
+			validate_expense_against_budget(entry)
+
+	if partial_cancel:
+		# Partial cancel is only used by `Advance` in separate account feature.
+		# Only delete GL entries for unlinked references, matched by `voucher_detail_no`
+		# (same WHERE as the partial-cancel `is_cancelled` update this replaces).
+		gle = frappe.qb.DocType("GL Entry")
+		for x in gl_entries:
+			(
+				frappe.qb.from_(gle)
+				.delete()
+				.where(gle.company == x.company)
+				.where(gle.account == x.account)
+				.where(gle.party_type == x.party_type)
+				.where(gle.party == x.party)
+				.where(gle.voucher_type == x.voucher_type)
+				.where(gle.voucher_no == x.voucher_no)
+				.where(gle.against_voucher_type == x.against_voucher_type)
+				.where(gle.against_voucher == x.against_voucher)
+				.where(gle.voucher_detail_no == x.voucher_detail_no)
+			).run()
+	else:
+		gle_names = [x.get("name") for x in gl_entries]
+		if all(gle_names):
+			# if names are available, delete only that set of entries
+			frappe.db.sql(
+				"""delete from `tabGL Entry` where name in %s""",
+				(tuple(gle_names),),
+			)
+		else:
+			frappe.db.sql(
+				"""delete from `tabGL Entry`
+				where voucher_type=%s and voucher_no=%s""",
+				(gl_entries[0]["voucher_type"], gl_entries[0]["voucher_no"]),
+			)
+
+	for entry in gl_entries:
+		if entry.get("against_voucher") and update_outstanding == "Yes" and not adv_adj:
+			update_outstanding_amt(
+				entry["account"],
+				entry.get("party_type"),
+				entry.get("party"),
+				entry.get("against_voucher_type"),
+				entry.get("against_voucher"),
+				on_cancel=True,
+			)
+
+
 def make_reverse_gl_entries(
 	gl_entries=None,
 	voucher_type=None,
@@ -636,6 +704,10 @@ def make_reverse_gl_entries(
 	"""
 	Get original gl entries of the voucher
 	and make reverse gl entries by swapping debit and credit
+
+	LIBRACORE: when the immutable ledger is disabled, the original GL entries
+	are physically deleted on cancellation (pre-v15 behavior) instead of
+	being marked `is_cancelled=1` and reversed.
 	"""
 
 	immutable_ledger_enabled = is_immutable_ledger_enabled()
@@ -664,6 +736,18 @@ def make_reverse_gl_entries(
 
 		is_opening = any(d.get("is_opening") == "Yes" for d in gl_entries)
 		validate_against_pcv(is_opening, gl_entries[0]["posting_date"], gl_entries[0]["company"])
+
+		# LIBRACORE: with the immutable ledger disabled, cancel by deleting the
+		# original entries instead of marking/reversing them.
+		if not immutable_ledger_enabled:
+			delete_gl_entries(
+				gl_entries,
+				adv_adj=adv_adj,
+				update_outstanding=update_outstanding,
+				partial_cancel=partial_cancel,
+			)
+			return
+
 		if partial_cancel:
 			# Partial cancel is only used by `Advance` in separate account feature.
 			# Only cancel GL entries for unlinked reference using `voucher_detail_no`
