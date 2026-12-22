@@ -21,22 +21,22 @@
   "party_name",
   "book_advance_payments_in_separate_party_account",
   "reconcile_on_advance_payment_date",
+  "party_balance",
   "column_break_11",
   "bank_account",
   "party_bank_account",
   "contact_person",
   "contact_email",
   "payment_accounts_section",
-  "party_balance",
-  "paid_from",
-  "paid_from_account_type",
-  "paid_from_account_currency",
-  "paid_from_account_balance",
-  "column_break_18",
   "paid_to",
   "paid_to_account_type",
   "paid_to_account_currency",
   "paid_to_account_balance",
+  "column_break_18",
+  "paid_from",
+  "paid_from_account_type",
+  "paid_from_account_currency",
+  "paid_from_account_balance",
   "payment_amounts_section",
   "paid_amount",
   "paid_amount_after_tax",
@@ -566,6 +566,7 @@
    "depends_on": "party",
    "fieldname": "bank_account",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Company Bank Account",
    "options": "Bank Account"
   },
@@ -573,6 +574,7 @@
    "depends_on": "party",
    "fieldname": "party_bank_account",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Party Bank Account",
    "options": "Bank Account"
   },
@@ -629,6 +631,7 @@
    "collapsible": 1,
    "fieldname": "taxes_and_charges_section",
    "fieldtype": "Section Break",
+   "hidden": 1,
    "label": "Taxes and Charges"
   },
   {
@@ -688,6 +691,7 @@
   {
    "fieldname": "section_break_56",
    "fieldtype": "Section Break",
+   "hidden": 1,
    "hide_border": 1
   },
   {
@@ -729,6 +733,7 @@
   {
    "fieldname": "section_break_60",
    "fieldtype": "Section Break",
+   "hidden": 1,
    "hide_border": 1
   },
   {
@@ -741,6 +746,7 @@
    "depends_on": "eval:doc.docstatus==0",
    "fieldname": "get_outstanding_orders",
    "fieldtype": "Button",
+   "hidden": 1,
    "label": "Get Outstanding Orders"
   },
   {
@@ -800,7 +806,7 @@
    "table_fieldname": "payment_entries"
   }
  ],
- "modified": "2025-05-15 18:01:04.013025",
+ "modified": "2026-12-22 21:12:28.480438",
  "modified_by": "Administrator",
  "module": "Accounts",
  "name": "Payment Entry",
